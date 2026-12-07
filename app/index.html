@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Flappy Ghost</title>
+<style>
+  body { margin:0; background:#6a5acd; display:flex; justify-content:center; align-items:center; height:100vh; }
+  canvas { border:4px solid #333; border-radius:8px; background:#87ceeb; max-width:98vw; max-height:98vh; }
+</style>
+</head>
+<body>
+<canvas id="c" width="810" height="660"></canvas>
+<script>
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const W = 810, H = 605, BAR = 55, PW = 52, GAP = 170, SPACING = 250;
+const clouds = Array.from({length:8}, () => ({x:Math.random()*W, y:20+Math.random()*(H-200), s:0.7+Math.random()*0.7}));
+let ghost, pipes, score, high = +localStorage.getItem('ghostHigh') || 0, state = 'ready';
+
+function reset() {
+  ghost = {x:280, y:H/2, vy:0};
+  pipes = [];
+  for (let i = 0; i < 4; i++) addPipe(W + i*SPACING);
+  score = 0;
+}
+function addPipe(x) { pipes.push({x, top:60+Math.random()*(H-GAP-120), passed:false}); }
+function flap() {
+  if (state === 'ready') state = 'play';
+  if (state === 'over') { reset(); state = 'play'; }
+  ghost.vy = -7.5;
+}
+addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); flap(); } });
+cv.addEventListener('mousedown', flap);
+
+function update() {
+  clouds.forEach(c => { c.x -= 0.3*c.s; if (c.x < -80) c.x = W + 80; });
+  if (state !== 'play') return;
+  ghost.vy += 0.45; ghost.y += ghost.vy;
+  pipes.forEach(p => p.x -= 2.5);
+  if (pipes[0].x < -PW-10) { pipes.shift(); addPipe(pipes[pipes.length-1].x + SPACING); }
+  pipes.forEach(p => {
+    if (!p.passed && p.x + PW < ghost.x) { p.passed = true; score++; }
+    const gx = ghost.x, r = 12;
+    if (gx+r > p.x && gx-r < p.x+PW && (ghost.y-16 < p.top || ghost.y+16 > p.top+GAP)) die();
+  });
+  if (ghost.y < 0 || ghost.y > H-16) die();
+}
+function die() {
+  state = 'over';
+  if (score > high) { high = score; localStorage.setItem('ghostHigh', high); }
+}
+
+function cloud(c) {
+  ctx.fillStyle = 'rgba(255,255,255,0.6)';
+  [[0,0,22],[22,6,18],[-22,8,16],[8,-10,16]].forEach(([dx,dy,r]) => {
+    ctx.beginPath(); ctx.arc(c.x+dx*c.s, c.y+dy*c.s, r*c.s, 0, 7); ctx.fill();
+  });
+}
+function pipe(x, y, h, capTop) {
+  ctx.fillStyle = '#4caf50'; ctx.fillRect(x, y, PW, h);
+  ctx.fillStyle = '#388e3c';
+  ctx.fillRect(x-6, capTop ? y+h-20 : y, PW+12, 20);
+}
+function drawGhost() {
+  const {x, y} = ghost;
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.moveTo(x-12, y+16);
+  ctx.lineTo(x-12, y-4);
+  ctx.quadraticCurveTo(x-12, y-16, x, y-16);
+  ctx.quadraticCurveTo(x+12, y-16, x+12, y-4);
+  ctx.lineTo(x+12, y+16);
+  ctx.lineTo(x+6, y+11); ctx.lineTo(x, y+16); ctx.lineTo(x-6, y+11);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#000';
+  ctx.beginPath(); ctx.ellipse(x+3, y-5, 1.8, 3, 0, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(x+9, y-5, 1.8, 3, 0, 0, 7); ctx.fill();
+}
+function draw() {
+  ctx.fillStyle = '#87ceeb'; ctx.fillRect(0, 0, W, H);
+  clouds.forEach(cloud);
+  pipes.forEach(p => { pipe(p.x, 0, p.top, true); pipe(p.x, p.top+GAP, H-p.top-GAP, false); });
+  drawGhost();
+  ctx.fillStyle = '#1a2233'; ctx.fillRect(0, H, W, BAR);
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 20px Arial'; ctx.textAlign = 'center';
+  ctx.fillText(`Score: ${score} | High: ${high}`, W/2, H+33);
+  if (state !== 'play') {
+    ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(W/2-190, H/2-45, 380, 90);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 26px Arial';
+    ctx.fillText(state === 'over' ? 'Game Over' : 'Flappy Ghost', W/2, H/2-8);
+    ctx.font = '18px Arial';
+    ctx.fillText('Press Space or click to ' + (state === 'over' ? 'retry' : 'start'), W/2, H/2+26);
+  }
+}
+function loop() { update(); draw(); requestAnimationFrame(loop); }
+reset(); loop();
+</script>
+</body>
+</html>
